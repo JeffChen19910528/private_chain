@@ -1,11 +1,14 @@
-# Local secrets - regenerate via createAccount.sh / decrypt_keystore.py, never commit
+# Local secrets - never commit
 password.txt
 private_key.txt
 address.txt
 .env
 
-# geth chain data and logs
+# geth chain data, backups and logs
 data/
+data.bak.*/
+restore.*/
+*.tar.gz*
 *.log
 
 # Python
@@ -13,5 +16,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Node/Truffle
+# Contracts
 node_modules/
+contracts/build/
+contracts/deployments.json

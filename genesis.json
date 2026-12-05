@@ -6,22 +6,19 @@
     "eip155Block": 0,
     "eip158Block": 0,
     "byzantiumBlock": 0,
-    "constantinopleBlock": 0
-  },
-  "coinbase": "0x0000000000000000000000000000000000000000",
-  "difficulty": "0x2000",
-  "extraData": "",
-  "gasLimit": "0xffffffff",
-  "nonce": "0x0000000000000042",
-  "mixhash": "0x0000000000000000000000000000000000000000000000000000000000000000",
-  "parentHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
-  "timestamp": "0x00",
-  "alloc": {
-    "0xf76e45c02d456ed38b0c26e8525b93341bda8e63": {
-      "balance": "200000000000000000000"
-    },
-    "0xab1e2a670aad64c812f0cef4429d2e33c3b40c83": {
-      "balance": "200000000000000000000"
+    "constantinopleBlock": 0,
+    "petersburgBlock": 0,
+    "istanbulBlock": 0,
+    "berlinBlock": 0,
+    "londonBlock": 0,
+    "clique": {
+      "period": 1,
+      "epoch": 30000
     }
-  }
+  },
+  "difficulty": "0x1",
+  "extraData": "0x",
+  "gasLimit": "0x11e1a300",
+  "baseFeePerGas": "0x7",
+  "alloc": {}
 }

@@ -1,13 +1,12 @@
 #!/bin/bash
+# One-time setup: private data directory, executable scripts, contract deps.
+source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
 
-mkdir data
-chmod 777 data/
-chmod 777 init.sh
-chmod 777 createAccount.sh
-chmod 777 deleteAccount.sh
-chmod 777 start.sh
-chmod 777 backup_geth.sh
-chmod 777 restore_geth.sh
-
-cd truffleProject
-chmod 777 compile.sh
+mkdir -p "$USER_KEYSTORE"
+chmod 700 "$DATA_DIR" "$USER_KEYSTORE"
+chmod u+x ./*.sh
+if command -v npm >/dev/null 2>&1; then
+  npm ci --prefix contracts --ignore-scripts
+else
+  echo "npm not found: install it before compiling contracts."
+fi

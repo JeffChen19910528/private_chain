@@ -1,42 +1,40 @@
 import json
 
+import pytest
+
 from chain_tools.contract import ContractRepository
 
-
-def _make_truffle_project(base, address_shape):
-    truffle_dir = base / "truffleProject"
-    (truffle_dir / "build" / "contracts").mkdir(parents=True)
-
-    if address_shape == "flat":
-        addr_data = {"ERC20Token": "0xdeadbeef"}
-    else:
-        addr_data = {"ERC20Token": {"address": "0xdeadbeef"}}
-
-    (truffle_dir / "contractAddr.json").write_text(json.dumps(addr_data), encoding="utf-8")
-    (truffle_dir / "build" / "contracts" / "ERC20Token.json").write_text(
-        json.dumps({"abi": [{"type": "function", "name": "transfer"}]}), encoding="utf-8"
-    )
-    return truffle_dir
+ADDRESS = "0x" + "ab" * 20
 
 
-def test_load_deployment_flat_shape(tmp_path):
-    truffle_dir = _make_truffle_project(tmp_path, "flat")
-    repo = ContractRepository(truffle_dir=str(truffle_dir), addr_file=str(truffle_dir / "contractAddr.json"))
-    name, address = repo.load_deployment()
-    assert name == "ERC20Token"
-    assert address == "0xdeadbeef"
+def _make_project(base):
+    (base / "build").mkdir()
+    (base / "build" / "ERC20Token.json").write_text(
+        json.dumps({"abi": [{"type": "function", "name": "transfer"}]}), encoding="utf-8")
+    return ContractRepository(str(base))
 
 
-def test_load_deployment_nested_shape(tmp_path):
-    truffle_dir = _make_truffle_project(tmp_path, "nested")
-    repo = ContractRepository(truffle_dir=str(truffle_dir), addr_file=str(truffle_dir / "contractAddr.json"))
-    name, address = repo.load_deployment()
-    assert name == "ERC20Token"
-    assert address == "0xdeadbeef"
+def test_save_and_load_address(tmp_path):
+    _make_project(tmp_path).save_address("ERC20Token", ADDRESS)
+    assert ContractRepository(str(tmp_path)).load_address("ERC20Token").lower() == ADDRESS
 
 
-def test_load_abi(tmp_path):
-    truffle_dir = _make_truffle_project(tmp_path, "nested")
-    repo = ContractRepository(truffle_dir=str(truffle_dir), addr_file=str(truffle_dir / "contractAddr.json"))
-    abi = repo.load_abi("ERC20Token")
-    assert abi == [{"type": "function", "name": "transfer"}]
+def test_undeployed_and_invalid_address(tmp_path):
+    repo = _make_project(tmp_path)
+    with pytest.raises(KeyError):
+        repo.load_address("ERC20Token")
+    repo.save_address("ERC20Token", "0xnothex")
+    with pytest.raises(ValueError):
+        repo.load_address("ERC20Token")
+
+
+def test_artifact_is_cached(tmp_path):
+    repo = _make_project(tmp_path)
+    first = repo.load_artifact("ERC20Token")
+    (tmp_path / "build" / "ERC20Token.json").unlink()
+    assert repo.load_artifact("ERC20Token") is first
+
+
+def test_artifact_name_cannot_traverse(tmp_path):
+    with pytest.raises(ValueError):
+        _make_project(tmp_path).load_artifact("../secret")

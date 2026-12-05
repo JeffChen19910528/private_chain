@@ -1,0 +1,22 @@
+# Local node without installing geth:
+#   docker compose run --rm chain ./createAccount.sh   (repeat per account)
+#   docker compose up -d --build
+services:
+  chain:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      HTTP_ADDR: 0.0.0.0       # inside the container only...
+      ALLOW_REMOTE_RPC: "1"
+    ports:
+      - "127.0.0.1:8545:8545"  # ...published to the host's loopback only
+    volumes:
+      - chaindata:/chain/data
+      - ./data/keystore:/chain/data/keystore
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  chaindata:

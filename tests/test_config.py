@@ -1,40 +1,34 @@
-import importlib
+import pytest
 
-from chain_tools import config as config_module
+from chain_tools.config import PROJECT_ROOT, Settings, check_rpc_url
 
 
 def test_defaults_when_env_unset(monkeypatch):
     monkeypatch.delenv("CHAIN_RPC_URL", raising=False)
-    importlib.reload(config_module)
-    assert config_module.SETTINGS.rpc_url == "http://127.0.0.1:8545"
-    assert config_module.SETTINGS.password_file == "password.txt"
+    monkeypatch.delenv("KEYSTORE_DIR", raising=False)
+    settings = Settings()
+    assert settings.rpc_url == "http://127.0.0.1:8545"
+    assert settings.keystore_dir == PROJECT_ROOT / "data" / "keystore"
 
 
 def test_env_override(monkeypatch):
-    monkeypatch.setenv("CHAIN_RPC_URL", "http://example.com:1234")
-    importlib.reload(config_module)
-    try:
-        assert config_module.SETTINGS.rpc_url == "http://example.com:1234"
-    finally:
-        monkeypatch.delenv("CHAIN_RPC_URL", raising=False)
-        importlib.reload(config_module)
+    monkeypatch.setenv("CHAIN_RPC_URL", "http://localhost:1234")
+    assert Settings().rpc_url == "http://localhost:1234"
 
 
-def test_double_spend_private_key_requires_env(monkeypatch):
-    monkeypatch.delenv("DOUBLE_SPEND_PRIVATE_KEY", raising=False)
-    importlib.reload(config_module)
-    try:
-        config_module.SETTINGS.double_spend_private_key()
-        assert False, "expected RuntimeError"
-    except RuntimeError:
-        pass
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8545", "http://localhost:1", "http://[::1]:8545"])
+def test_loopback_urls_accepted(url):
+    assert check_rpc_url(url) == url
 
 
-def test_double_spend_private_key_reads_env(monkeypatch):
-    monkeypatch.setenv("DOUBLE_SPEND_PRIVATE_KEY", "0xabc123")
-    importlib.reload(config_module)
-    try:
-        assert config_module.SETTINGS.double_spend_private_key() == "0xabc123"
-    finally:
-        monkeypatch.delenv("DOUBLE_SPEND_PRIVATE_KEY", raising=False)
-        importlib.reload(config_module)
+@pytest.mark.parametrize("url", [
+    "http://example.com:8545", "http://localhost.evil.example", "http://127.0.0.1@evil.example",
+    "http://0.0.0.0:8545", "file:///etc/passwd",
+])
+def test_unsafe_urls_rejected(url):
+    with pytest.raises(ValueError):
+        check_rpc_url(url)
+
+
+def test_remote_requires_opt_in():
+    assert check_rpc_url("http://10.0.0.5:8545", allow_remote=True)

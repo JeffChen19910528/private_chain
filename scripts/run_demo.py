@@ -1,55 +1,42 @@
-"""Create two funded contract accounts and race a same-nonce double-spend."""
+"""Fund two ledger accounts and race a same-nonce double-spend."""
 
-import asyncio
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from web3 import Web3
-
 from chain_tools.attacks import simulate_same_nonce_double_spend
-from chain_tools.chain import get_web3, unlock_all_accounts
-from chain_tools.config import SETTINGS
+from chain_tools.chain import get_web3
 from chain_tools.contract import ContractRepository
-from chain_tools.wallet import PasswordStore
+from chain_tools.tx import send_call, wait_for_success
+from chain_tools.wallet import load_account
 
 
-async def main():
+def main():
     web3 = get_web3()
-    print("Connection Successful")
-    print(f"block_number: {web3.eth.block_number}")
+    print(f"Connected, block {web3.eth.block_number}")
+    ledger = ContractRepository().get_contract(web3, "AccountLedger")
+    sender, receiver = load_account(0), load_account(1)
+    deposit = web3.to_wei("5", "ether")
 
-    accounts = web3.eth.accounts
-    for idx, account in enumerate(accounts):
-        print(f"account balance{idx}: {web3.eth.get_balance(account)}")
+    pending = []
+    for account in (sender, receiver):
+        if not ledger.functions.hasAccount(account.address).call():
+            call = ledger.functions.createAccount(deposit)
+        elif ledger.functions.checkBalance().call({"from": account.address}) < deposit:
+            call = ledger.functions.deposit()
+        else:
+            continue
+        pending.append(send_call(web3, account, call, value=deposit))
+    wait_for_success(web3, pending)
 
-    unlock_all_accounts(web3, PasswordStore().load())
-
-    contract = ContractRepository().get_contract(web3)
-
-    account1, account2 = accounts[0], accounts[1]
-
-    balance1 = web3.eth.get_balance(account1)
-    print(f"Account 1 initial balance: {Web3.from_wei(balance1, 'ether')} ether")
-    if balance1 < web3.to_wei("1.0", "ether"):
-        print("Account 1 has insufficient balance. Please fund it first.")
-
-    initial_deposit = web3.to_wei("5.0", "ether")
-    for label, account in (("Account 1", account1), ("Account 2", account2)):
-        tx_hash = contract.functions.createAccount(initial_deposit).transact(
-            {"from": account, "value": initial_deposit}
-        )
-        receipt = web3.eth.wait_for_transaction_receipt(tx_hash)
-        status = "successful" if receipt["status"] == 1 else "failed"
-        print(f"{label} creation transaction {status}: {receipt}")
-
-    time.sleep(5)
-
-    private_key = SETTINGS.double_spend_private_key()
-    await simulate_same_nonce_double_spend(web3, contract, account1, account2, private_key)
+    result = simulate_same_nonce_double_spend(web3, ledger, sender, receiver.address)
+    print(f"Mined: 0x{bytes(result['winner']).hex()} (status {result['receipt']['status']})")
+    for reason in result["rejected"]:
+        print(f"Rejected by node: {reason}")
+    for label in ("balance_before", "balance_after"):
+        print(f"{label}: {web3.from_wei(result[label], 'ether')} ether")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

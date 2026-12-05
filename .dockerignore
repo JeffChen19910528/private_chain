@@ -1,0 +1,7 @@
+.git
+.env
+data*/
+*.log
+private_key.txt
+password.txt
+contracts/node_modules/

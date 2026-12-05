@@ -1,25 +1,21 @@
 #!/bin/bash
+# Create a user account. geth prompts for the password (hidden) and nothing
+# stores it. Usage: ./createAccount.sh [--password-file FILE]
+source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
+need_geth
 
-# Set the directory variable
-DIR="$PWD/data/keystore"
-
-# Check the number of accounts in the keystore directory
-num_accounts=$(ls -1q "$DIR" | wc -l)
-
-# If no accounts are present, clear the password.txt file before adding a new password
-if [ "$num_accounts" -eq 0 ]; then
-    echo "No accounts found. Clearing password.txt file."
-    > password.txt  # This empties the password.txt file
+args=()
+if [ "${1:-}" = "--password-file" ]; then
+  [ -f "${2:-}" ] || die "password file not found"
+  args=(--password "$2")
 fi
 
-# Create account
-read -p "password: " pwd
-geth --datadir "data" account new --password <(echo $pwd)
+mkdir -p "$USER_KEYSTORE"
+geth --datadir "$DATA_DIR" --keystore "$USER_KEYSTORE" account new ${args[@]+"${args[@]}"}
 
-# Append the password to the password.txt file
-printf "$pwd\n" >> password.txt
-
-# Run initialization script
-./init.sh
-
-echo "Account creation and initialization completed."
+if [ -d "$DATA_DIR/geth/chaindata" ]; then
+  echo "Note: the chain already exists, so this account is not pre-funded."
+  echo "Run ./init.sh --reset to rebuild the chain, or transfer funds to it."
+else
+  echo "Create more accounts if needed, then run ./init.sh"
+fi
